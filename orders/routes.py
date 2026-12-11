@@ -11,7 +11,7 @@ ORDER_REFUND = re.compile(r"/orders/(\d+)/refund")
 def handle(store, user, method, path, params):
     if (method, path) == ("GET", "/orders"):
         return api.list_orders(
-            store, user, cursor=params.get("cursor"), size=int(params.get("size", api.DEFAULT_PAGE_SIZE))
+            store, user, page_number=int(params.get("page", 1)), size=int(params.get("size", api.DEFAULT_PAGE_SIZE))
         )
     if (method, path) == ("GET", "/customers"):
         return api.list_customers(

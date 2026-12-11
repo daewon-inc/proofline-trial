@@ -63,13 +63,13 @@ def get_order(store, user, order_id):
     return serialize_order(order)
 
 
-def list_orders(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):
+def list_orders(store, user, page_number=1, size=DEFAULT_PAGE_SIZE):
     size = page_size(size)
-    number = decode_cursor(cursor, default=1)
+    if page_number < 1:
+        raise Invalid("page")
     orders = store.orders_for(user.customer_id)
-    items = page(orders, number, size)
-    next_cursor = encode_cursor(number + 1) if number * size < len(orders) else None
-    return {"items": [serialize_order(order) for order in items], "next_cursor": next_cursor}
+    items, has_next = page(orders, page_number, size)
+    return {"items": [serialize_order(order) for order in items], "page": page_number, "has_next": has_next}
 
 
 def list_customers(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):

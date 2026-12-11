@@ -5,14 +5,19 @@ from tests.helpers import ALICE, BOB, STAFF, store_with
 
 
 class ListOrdersTest(unittest.TestCase):
-    def test_walks_pages_with_the_cursor(self):
+    def test_walks_pages_by_number(self):
         store = store_with(orders_for_alice=25)
         first = api.list_orders(store, ALICE, size=10)
         self.assertEqual(len(first["items"]), 10)
-        second = api.list_orders(store, ALICE, cursor=first["next_cursor"], size=10)
-        third = api.list_orders(store, ALICE, cursor=second["next_cursor"], size=10)
+        self.assertTrue(first["has_next"])
+        third = api.list_orders(store, ALICE, page_number=3, size=10)
         self.assertEqual(len(third["items"]), 5)
-        self.assertIsNone(third["next_cursor"])
+        self.assertEqual(third["page"], 3)
+        self.assertFalse(third["has_next"])
+
+    def test_refuses_a_page_before_the_first(self):
+        with self.assertRaises(api.Invalid):
+            api.list_orders(store_with(), ALICE, page_number=0)
 
     def test_lists_only_the_callers_orders(self):
         store = store_with(orders_for_alice=3)

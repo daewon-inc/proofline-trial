@@ -14,6 +14,14 @@ class RoutesTest(unittest.TestCase):
         body = routes.handle(store_with(), STAFF, "POST", "/orders/900/refund", {})
         self.assertEqual(body["status"], "refunded")
 
+    def test_post_refund_with_an_amount_reaches_refund_order(self):
+        body = routes.handle(store_with(), STAFF, "POST", "/orders/900/refund", {"amount_cents": "250"})
+        self.assertEqual(body["refunded_cents"], 250)
+
+    def test_post_cancel_reaches_cancel_order(self):
+        body = routes.handle(store_with(orders_for_alice=1), ALICE, "POST", "/orders/100/cancel", {})
+        self.assertEqual(body["status"], "cancelled")
+
     def test_unknown_path_is_not_found(self):
         with self.assertRaises(api.NotFound):
             routes.handle(store_with(), ALICE, "GET", "/nothing", {})

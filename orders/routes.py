@@ -6,6 +6,7 @@ from orders import api
 
 ORDER = re.compile(r"/orders/(\d+)")
 ORDER_REFUND = re.compile(r"/orders/(\d+)/refund")
+ORDER_CANCEL = re.compile(r"/orders/(\d+)/cancel")
 
 
 def handle(store, user, method, path, params):
@@ -19,6 +20,10 @@ def handle(store, user, method, path, params):
         )
     if method == "GET" and (match := ORDER.fullmatch(path)):
         return api.get_order(store, user, int(match[1]))
+    if method == "POST" and (match := ORDER_CANCEL.fullmatch(path)):
+        return api.cancel_order(store, user, int(match[1]))
     if method == "POST" and (match := ORDER_REFUND.fullmatch(path)):
+        if "amount_cents" in params:
+            return api.refund_order(store, user, int(match[1]), int(params["amount_cents"]))
         return api.refund_in_full(store, user, int(match[1]))
     raise api.NotFound(path)

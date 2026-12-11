@@ -53,6 +53,26 @@ class OrderTest(unittest.TestCase):
         with self.assertRaises(api.Forbidden):
             api.get_order(store_with(), ALICE, 900)
 
+    def test_cancel_order_marks_an_open_order_cancelled(self):
+        store = store_with(orders_for_alice=1)
+        self.assertEqual(api.cancel_order(store, ALICE, 100)["status"], "cancelled")
+        with self.assertRaises(api.Invalid):
+            api.cancel_order(store, ALICE, 100)
+
+    def test_cancel_order_refuses_another_customers_order(self):
+        with self.assertRaises(api.Forbidden):
+            api.cancel_order(store_with(), ALICE, 900)
+
+    def test_refund_order_refunds_part_of_an_order(self):
+        body = api.refund_order(store_with(), STAFF, 900, 1500)
+        self.assertEqual(body, {"order_id": 900, "refunded_cents": 1500})
+
+    def test_refund_order_refuses_more_than_the_total_and_non_staff(self):
+        with self.assertRaises(api.Invalid):
+            api.refund_order(store_with(), STAFF, 900, 5001)
+        with self.assertRaises(api.Forbidden):
+            api.refund_order(store_with(), BOB, 900, 100)
+
     def test_refund_in_full_records_the_refund(self):
         store = store_with()
         body = api.refund_in_full(store, STAFF, 900)

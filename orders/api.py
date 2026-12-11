@@ -32,7 +32,13 @@ def encode_cursor(value):
 def decode_cursor(cursor, default):
     if cursor is None:
         return default
-    return int(base64.urlsafe_b64decode(cursor.encode()).decode())
+    try:
+        value = int(base64.urlsafe_b64decode(cursor.encode()).decode())
+    except ValueError:
+        raise Invalid("cursor") from None
+    if value < 0:
+        raise Invalid("cursor")
+    return value
 
 
 def page_size(size):
@@ -78,8 +84,8 @@ def list_customers(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):
     size = page_size(size)
     after = decode_cursor(cursor, default=0)
     rows = store.customers_after(after, size + 1)
-    next_cursor = encode_cursor(rows[size - 1].id) if len(rows) > size else None
-    return {"items": [serialize_customer(customer) for customer in rows[:size]], "next_cursor": next_cursor}
+    following = encode_cursor(rows[size - 1].id) if len(rows) > size else None
+    return {"items": [serialize_customer(customer) for customer in rows[:size]], "next_cursor": following}
 
 
 def refund_in_full(store, user, order_id):

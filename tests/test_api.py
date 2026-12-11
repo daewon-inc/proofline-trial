@@ -42,6 +42,11 @@ class ListCustomersTest(unittest.TestCase):
         with self.assertRaises(api.Forbidden):
             api.list_customers(store_with(), ALICE)
 
+    def test_refuses_a_cursor_it_did_not_issue(self):
+        for cursor in ("not-a-cursor", api.encode_cursor(-1), api.encode_cursor("x")):
+            with self.assertRaises(api.Invalid):
+                api.list_customers(store_with(), STAFF, cursor=cursor)
+
 
 class OrderTest(unittest.TestCase):
     def test_get_order_refuses_another_customers_order(self):

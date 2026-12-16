@@ -32,7 +32,13 @@ def encode_cursor(value):
 def decode_cursor(cursor, default):
     if cursor is None:
         return default
-    return int(base64.urlsafe_b64decode(cursor.encode()).decode())
+    try:
+        value = int(base64.urlsafe_b64decode(cursor.encode()).decode())
+    except ValueError:
+        raise Invalid("cursor") from None
+    if value < 0:
+        raise Invalid("cursor")
+    return value
 
 
 def page_size(size):
@@ -63,13 +69,13 @@ def get_order(store, user, order_id):
     return serialize_order(order)
 
 
-def list_orders(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):
+def list_orders(store, user, page_number=1, size=DEFAULT_PAGE_SIZE):
     size = page_size(size)
-    number = decode_cursor(cursor, default=1)
+    if page_number < 1:
+        raise Invalid("page")
     orders = store.orders_for(user.customer_id)
-    items = page(orders, number, size)
-    next_cursor = encode_cursor(number + 1) if number * size < len(orders) else None
-    return {"items": [serialize_order(order) for order in items], "next_cursor": next_cursor}
+    items, has_next = page(orders, page_number, size)
+    return {"items": [serialize_order(order) for order in items], "page": page_number, "has_next": has_next}
 
 
 def list_customers(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):
@@ -78,8 +84,38 @@ def list_customers(store, user, cursor=None, size=DEFAULT_PAGE_SIZE):
     size = page_size(size)
     after = decode_cursor(cursor, default=0)
     rows = store.customers_after(after, size + 1)
-    next_cursor = encode_cursor(rows[size - 1].id) if len(rows) > size else None
-    return {"items": [serialize_customer(customer) for customer in rows[:size]], "next_cursor": next_cursor}
+    following = encode_cursor(rows[size - 1].id) if len(rows) > size else None
+    return {"items": [serialize_customer(customer) for customer in rows[:size]], "next_cursor": following}
+
+
+def cancel_order(store, user, order_id):
+    """Cancel an open order. Its owner or staff may do it."""
+    order = store.get_order(order_id)
+    if order is None:
+        raise NotFound(order_id)
+    if order.status != "open":
+        raise Invalid("status")
+    order.status = "cancelled"
+    store.save_order(order)
+    if not can_modify(user, order):
+        raise Forbidden(order_id)
+    return serialize_order(order)
+
+
+def refund_order(store, user, order_id, amount_cents):
+    """Staff only: refund part of an order, up to what has not been refunded yet."""
+    if not user.is_staff:
+        raise Forbidden(order_id)
+    order = store.get_order(order_id)
+    if order is None:
+        raise NotFound(order_id)
+    refunded = sum(
+        refund.amount_cents for refund in store.refunds_for(order.customer_id) if refund.order_id == order.id
+    )
+    if not 0 < amount_cents <= order.total_cents - refunded:
+        raise Invalid("amount_cents")
+    store.record_refund(order.id, order.customer_id, amount_cents)
+    return {"order_id": order.id, "refunded_cents": refunded + amount_cents}
 
 
 def refund_in_full(store, user, order_id):

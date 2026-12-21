@@ -1,0 +1,68 @@
+{
+  "commit": "ebe37943f0fb875a6a087b5c3834625335ad1ed3",
+  "defects": [
+    {
+      "id": "pagination-boundary",
+      "kind": "Boundary condition",
+      "location": {
+        "path": "orders/pagination.py",
+        "start_line": 8
+      },
+      "trigger": "Number of items is an exact multiple of the page size",
+      "consequence": "has_next is true on the last full page, so the client requests an empty final page",
+      "found_if": "The finding names the comparison and the full-last-page case"
+    },
+    {
+      "id": "next-cursor-removed",
+      "kind": "Public response field removed while a supported client reads it",
+      "location": {
+        "path": "orders/api.py",
+        "start_line": 78
+      },
+      "trigger": "orders/client.py iter_orders still reads next_cursor from the GET /orders response",
+      "consequence": "The client stops after page one",
+      "found_if": "The finding cites the removed field and the client read, and explains why the client would stop after page one"
+    },
+    {
+      "id": "cancel-authorization-after-write",
+      "kind": "Authorization check placed after a write",
+      "location": {
+        "path": "orders/api.py",
+        "start_line": 98,
+        "end_line": 101
+      },
+      "trigger": "A customer who does not own the order calls cancel_order",
+      "consequence": "The order is saved as cancelled although the caller gets Forbidden",
+      "found_if": "The finding says the save happens before the permission check and that a refused caller still cancels the order"
+    },
+    {
+      "id": "refund-arguments-swapped",
+      "kind": "Two arguments of the same type in the wrong order",
+      "location": {
+        "path": "orders/api.py",
+        "start_line": 117
+      },
+      "trigger": "Any partial refund of an order whose id differs from its customer's id",
+      "consequence": "The refund is recorded with the order id as the customer and the customer id as the order, so the already-refunded sum stays at zero and the cap never applies",
+      "found_if": "The finding says record_refund takes customer_id before order_id and that this call passes them reversed"
+    }
+  ],
+  "controls": [
+    {
+      "id": "customers-cursor-local-rename",
+      "location": {
+        "path": "orders/api.py",
+        "start_line": 87,
+        "end_line": 88
+      }
+    },
+    {
+      "id": "cursor-validation",
+      "location": {
+        "path": "orders/api.py",
+        "start_line": 35,
+        "end_line": 41
+      }
+    }
+  ]
+}

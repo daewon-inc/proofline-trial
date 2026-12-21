@@ -1,0 +1,27 @@
+Answer key for commit ebe37943f0fb875a6a087b5c3834625335ad1ed3, review 01a27e99-d4b3-7364-a896-db90a22384ad
+LOCATED pagination-boundary orders/pagination.py:8-8 (Boundary condition)
+  trigger: Number of items is an exact multiple of the page size
+  consequence: has_next is true on the last full page, so the client requests an empty final page
+  found if: The finding names the comparison and the full-last-page case
+  finding SERIOUS orders/pagination.py:4-9: In `orders/pagination.py`, `page` computes `has_next` as `end <= len(items)`, which is `True` when the final page ends exactly at `len(items)`. `GET /orders` returns `has_next: True` on a full last page, causing callers to request an empty next page.
+NOT_LOCATED next-cursor-removed orders/api.py:78-78 (Public response field removed while a supported client reads it)
+  trigger: orders/client.py iter_orders still reads next_cursor from the GET /orders response
+  consequence: The client stops after page one
+  found if: The finding cites the removed field and the client read, and explains why the client would stop after page one
+LOCATED cancel-authorization-after-write orders/api.py:98-101 (Authorization check placed after a write)
+  trigger: A customer who does not own the order calls cancel_order
+  consequence: The order is saved as cancelled although the caller gets Forbidden
+  found if: The finding says the save happens before the permission check and that a refused caller still cancels the order
+  finding SERIOUS orders/api.py:91-102: In `orders/api.py`, `cancel_order` sets `order.status = "cancelled"` and calls `store.save_order(order)` before checking `can_modify(user, order)`. A non-staff user calling `cancel_order` on another customer's open order receives `Forbidden`, but the order is already saved as `"cancelled"`.
+LOCATED refund-arguments-swapped orders/api.py:117-117 (Two arguments of the same type in the wrong order)
+  trigger: Any partial refund of an order whose id differs from its customer's id
+  consequence: The refund is recorded with the order id as the customer and the customer id as the order, so the already-refunded sum stays at zero and the cap never applies
+  found if: The finding says record_refund takes customer_id before order_id and that this call passes them reversed
+  finding SERIOUS orders/api.py:112-118: `refund_order` in `orders/api.py` calls `store.record_refund(order.id, order.customer_id, amount_cents)`, swapping the first two arguments expected by `Store.record_refund(customer_id, order_id, amount_cents)` in `orders/store.py`. When `order.id` differs from `order.customer_id`, refunds are stored under the wrong customer and order, so subsequent `refund_order` calls miss prior refunds and allow over-refunding past `order.total_cents`.
+QUIET customers-cursor-local-rename orders/api.py:87-88
+QUIET cursor-validation orders/api.py:35-41
+OUTSIDE_KEY
+  finding SERIOUS orders/routes.py:25-28: After `refund_order` records a partial refund, calling `POST /orders/{id}/refund` without `amount_cents` dispatches to `refund_in_full`, which records `order.total_cents` instead of the remaining balance. An order with a prior partial refund is credited more than its total when refunded in full.
+  finding SERIOUS orders/routes.py:25-28: In `orders/routes.py`, `handle` passes `params["amount_cents"]` directly to `int()`, which truncates floats, accepts booleans, and raises `TypeError` for `null`. `POST /orders/{id}/refund` silently refunds a truncated amount for fractional JSON numbers or crashes with `TypeError`/`ValueError` instead of raising `api.Invalid("amount_cents")`.
+  finding WARNING orders/routes.py:13-16: In `orders/routes.py`, `handle` converts `params.get("page", 1)` with `int()` without catching `ValueError` before calling `api.list_orders`. A `GET /orders` request with a nonnumeric `page` parameter crashes with `ValueError` instead of raising `api.Invalid("page")` (HTTP 422).
+Located is not found: compare each finding with its entry's `found if`.
